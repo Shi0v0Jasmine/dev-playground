@@ -21,7 +21,7 @@ import {
   appFor,
   closed,
   conflicts,
-  credit,
+  reputation,
   match,
   ranges,
   remaining,
@@ -294,7 +294,7 @@ export function Detail() {
           <span className="tag">{j.category}</span>
           <Heading
             title={j.title}
-            sub={j.owner + " · 信誉分 " + credit(s, j.owner)}
+            sub={j.owner + " · " + reputation(s, j.owner)}
           />
         </div>
         {j.image && (

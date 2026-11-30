@@ -93,12 +93,13 @@ export function closeJob(s, id) {
 }
 export function credit(s, name) {
   const reviews = s.reviews.filter((r) => r.target === name);
-  const base = name === student ? 94 : name === merchant ? 96 : 95;
-  return Math.round(
-    (base * 5 + reviews.reduce((sum, r) => sum + r.stars * 20, 0)) /
-      (5 + reviews.length),
-  );
+  if (!reviews.length) return null;
+  return Math.round(reviews.reduce((sum, r) => sum + r.stars * 20, 0) / reviews.length);
 }
+export const reputation = (s, name) => {
+  const count = s.reviews.filter((r) => r.target === name).length;
+  return count ? `演示评价 ${count} 条 · 评分 ${credit(s, name)}` : "暂无评价";
+};
 export function review(s, id, stars, note) {
   const a = s.applications.find((a) => a.id === id),
     j = s.jobs.find((j) => j.id === a.job),

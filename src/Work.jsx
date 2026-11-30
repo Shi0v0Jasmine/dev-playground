@@ -11,7 +11,7 @@ import {
   offset,
   dayName,
 } from "./data/jobs";
-import { transition, review, credit, remaining, cancelApplication, closeJob } from "./model";
+import { transition, review, reputation, remaining, cancelApplication, closeJob } from "./model";
 export function Publish() {
   const { change, notify } = useApp(),
     nav = useNavigate(),
@@ -117,7 +117,7 @@ function Evaluation({ a }) {
           change(
             (n) =>
               review(n, a.id, Number(f.get("stars")), f.get("note").trim()),
-            "评价已保存，信用分已更新。",
+            "评价已保存，演示评价记录已更新。",
           )
         )
           set(false);
@@ -159,7 +159,7 @@ export function Mine() {
     <section className="page">
       <Heading
         title="我的兼职"
-        sub={student + " · 大学城大学 · 信用分 " + credit(s, student)}
+        sub={student + " · 大学城大学 · " + reputation(s, student)}
       >
         <More to="/jobs">去找兼职</More>
       </Heading>
@@ -225,7 +225,7 @@ export function Manage() {
     <section className="page">
       <Heading
         title="商家后台"
-        sub={merchant + " · 信誉分 " + credit(s, merchant)}
+        sub={merchant + " · " + reputation(s, merchant)}
       >
         <Link to="/publish" className="btn">
           发布岗位
@@ -260,7 +260,7 @@ export function Manage() {
                       <b>{a.student}</b>　
                       <span className="tag">{a.status}</span>
                       <p>
-                        {a.school} · 信用分 {credit(s, a.student)}
+                        {a.school} · {reputation(s, a.student)}
                       </p>
                     </div>
                     <div className="actions">
