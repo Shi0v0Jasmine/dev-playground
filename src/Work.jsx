@@ -11,7 +11,7 @@ import {
   offset,
   dayName,
 } from "./data/jobs";
-import { transition, review, credit, remaining } from "./model";
+import { transition, review, credit, remaining, cancelApplication, closeJob } from "./model";
 export function Publish() {
   const { change, notify } = useApp(),
     nav = useNavigate(),
@@ -150,7 +150,7 @@ function Evaluation({ a }) {
   );
 }
 export function Mine() {
-  const { s } = useApp(),
+  const { s, change } = useApp(),
     apps = s.applications
       .filter((a) => a.student === student)
       .map((a) => ({ a, j: s.jobs.find((j) => j.id === a.job) }))
@@ -164,6 +164,7 @@ export function Mine() {
         <More to="/jobs">去找兼职</More>
       </Heading>
       <h2>周末日程</h2>
+      <p className="muted">按具体日期排列，报名与已确认班次均显示。</p>
       <div className="schedule">
         {["周六", "周日"].map((d) => {
           const list = apps
@@ -209,6 +210,7 @@ export function Mine() {
               </p>
             </div>
             {a.status === "已完成" && <Evaluation a={a} />}
+            {["待确认", "已确认"].includes(a.status) && new Date(j.date + "T" + j.start) > new Date() && <button className="smallbtn" onClick={() => change((n) => cancelApplication(n, a.id), "报名已取消，名额已释放。")}>取消报名</button>}
           </article>
         ))
       ) : (
@@ -248,6 +250,8 @@ export function Manage() {
                 <span className="tag">
                   剩余 {remaining(s, j)} / {j.capacity} 人
                 </span>
+                {!j.closed && new Date(j.date + "T" + j.start) > new Date() && <button className="smallbtn" onClick={() => change((n) => closeJob(n, j.id), "岗位已关闭，待确认报名已拒绝。")}>关闭岗位</button>}
+                {j.closed && <span className="tag">已关闭</span>}
               </div>
               {list.length ? (
                 list.map((a) => (
@@ -266,7 +270,7 @@ export function Manage() {
                             ["拒绝", "已拒绝"],
                           ]
                         : a.status === "已确认"
-                          ? [["标记完工", "已完成"]]
+                          ? new Date(j.date + "T" + j.end) <= new Date() ? [["标记完工", "已完成"]] : []
                           : []
                       ).map(([l, v]) => (
                         <button

@@ -11,7 +11,7 @@ import {
   Navigate,
 } from "react-router-dom";
 import { Provider, useApp, JobCard, More, picture } from "./ui";
-import { iso, offset, weekday } from "./data/jobs";
+import { iso, offset, weekday, dayName } from "./data/jobs";
 import { closed } from "./model";
 import { Board, Detail } from "./Browse";
 import { Mine, Manage, Publish } from "./Work";
@@ -22,6 +22,7 @@ function Home() {
     today = iso(new Date()),
     monday = offset(today, -((weekday(today) + 6) % 7));
   const available = s.jobs.filter((j) => !closed(s, j)),
+    heroJob = available.find((j) => j.image === "coffee") || available[0],
     count = s.jobs.filter(
       (j) => j.posted >= monday && j.posted <= today,
     ).length;
@@ -56,7 +57,7 @@ function Home() {
         </div>
         <div className="heroimage">
           <img src={picture("hero")} alt="校园咖啡店里，店员正在给拿铁拉花" />
-          <Link to="/jobs/job-1">周六 09:00—13:00</Link>
+          <Link to={heroJob ? "/jobs/" + heroJob.id : "/jobs"}>{heroJob ? heroJob.title + " · " + dayName(heroJob.date) + " " + heroJob.start : "查看岗位"}</Link>
         </div>
       </section>
       <div className="stats">
@@ -77,13 +78,14 @@ function Home() {
       </div>
       <section className="featured">
         <div className="sectionhead">
-          <h2>精选岗位</h2>
+          <h2>本周可报名</h2>
           <More to="/jobs">全部岗位</More>
         </div>
         <div className="cards">
-          {s.jobs.slice(0, 3).map((j) => (
+          {available.slice().sort((a, b) => a.date.localeCompare(b.date) || a.distance - b.distance).slice(0, 3).map((j) => (
             <JobCard key={j.id} j={j} />
           ))}
+          {!available.length && <p>当前没有可报名岗位，请稍后再来查看。</p>}
         </div>
       </section>
     </>

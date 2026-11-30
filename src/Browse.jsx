@@ -32,6 +32,8 @@ const defaults = {
   min: "",
   max: "",
   pay: "",
+  category: "",
+  query: "",
   distance: "",
 };
 function PreferenceForm({ onDone }) {
@@ -59,7 +61,7 @@ function PreferenceForm({ onDone }) {
       }}
     >
       <h2>我的兼职偏好</h2>
-      <p>勾选可以工作的时段，未填写的条件不参与评分。</p>
+      <p>勾选可以工作的时段。推荐依据会逐条显示，未填写的条件不参与排序。</p>
       {[
         [
           "空闲时段",
@@ -116,8 +118,9 @@ function PreferenceForm({ onDone }) {
 export function Board() {
   const { s } = useApp(),
     [f, set] = useState(defaults),
-    [sort, rank] = useState(false),
-    [edit, configure] = useState(false);
+    [sort, rank] = useState("date"),
+    [edit, configure] = useState(false),
+    [filterOpen, setFilterOpen] = useState(false);
   const filters = [
     ["day", "上班日期", ["周六", "周日"]],
     ["period", "上班时段", periods],
@@ -131,6 +134,8 @@ export function Board() {
         (!period ||
           (minutes(j.start) < period[2] && minutes(j.end) > period[1])) &&
         (!f.pay || j.settlement === f.pay) &&
+        (!f.category || j.category === f.category) &&
+        (!f.query || (j.title + j.owner + j.place).toLowerCase().includes(f.query.toLowerCase())) &&
         (!f.min || j.wage >= +f.min) &&
         (!f.max || j.wage <= +f.max) &&
         (!f.distance || j.distance <= +f.distance)
@@ -140,7 +145,11 @@ export function Board() {
   found.sort(
     (a, b) =>
       Number(closed(s, a.j)) - Number(closed(s, b.j)) ||
-      (sort ? (b.result.pct ?? 0) - (a.result.pct ?? 0) : 0),
+      (sort === "recommended" ? (b.result.score ?? 0) - (a.result.score ?? 0) :
+       sort === "wage" ? b.j.wage - a.j.wage :
+       sort === "distance" ? a.j.distance - b.j.distance :
+       sort === "recent" ? b.j.posted.localeCompare(a.j.posted) :
+       a.j.date.localeCompare(b.j.date)),
   );
   return (
     <section className="page">
@@ -149,7 +158,8 @@ export function Board() {
         sub="按时间、报酬和距离，找一班合适的周末兼职。"
       />
       <div className="board">
-        <aside className="panel filters">
+        <button className="filter-toggle" aria-expanded={filterOpen} onClick={() => setFilterOpen(!filterOpen)}>{filterOpen ? "收起筛选" : "筛选岗位"}</button>
+        <aside className={"panel filters" + (filterOpen ? " open" : "")}>
           <h2>
             <SlidersHorizontal size={20} />
             筛选岗位
@@ -185,6 +195,7 @@ export function Board() {
               </Field>
             ))}
           </div>
+          <Field label="岗位类别"><select value={f.category} onChange={(e) => set({...f, category: e.target.value})}><option value="">不限</option>{categories.map((v) => <option key={v}>{v}</option>)}</select></Field>
           <button className="linkbtn" onClick={() => set(defaults)}>
             清除筛选
           </button>
@@ -192,13 +203,15 @@ export function Board() {
         <div>
           <div className="toolbar">
             <b>{found.length} 个岗位</b>
+            <label className="searchbox">搜索岗位<input aria-label="搜索岗位" placeholder="岗位、商家或地点" value={f.query} onChange={(e) => set({...f, query: e.target.value})}/></label>
+            <label className="searchbox">排序<select aria-label="岗位排序" value={sort} onChange={(e) => rank(e.target.value)}><option value="date">最近班次</option><option value="wage">最高时薪</option><option value="distance">距离最近</option><option value="recent">最新发布</option>{s.role === "学生" && <option value="recommended">偏好优先</option>}</select></label>
             {s.role === "学生" && (
               <div className="chips">
                 <button
-                  aria-pressed={sort}
+                  aria-pressed={sort === "recommended"}
                   onClick={() => {
-                    rank(!sort);
-                    if (!sort && match(s.jobs[0], s.prefs).pct === null)
+                    rank("recommended");
+                    if (match(s.jobs[0], s.prefs).score === null)
                       configure(true);
                   }}
                 >
@@ -213,7 +226,7 @@ export function Board() {
             <PreferenceForm
               onDone={() => {
                 configure(false);
-                rank(true);
+                rank("recommended");
               }}
             />
           )}
@@ -223,7 +236,7 @@ export function Board() {
                 <JobCard
                   key={j.id}
                   j={j}
-                  result={sort && s.role === "学生" ? result : null}
+                  result={sort === "recommended" && s.role === "学生" ? result : null}
                 />
               ))}
             </div>
@@ -297,7 +310,7 @@ export function Detail() {
                 "工作时间",
                 j.date + " " + dayName(j.date) + " " + j.start + "–" + j.end,
               ],
-              ["工作地点", j.place + " · 距学校 " + j.distance + " km"],
+              ["工作地点", j.place + " · 距演示校区约 " + j.distance + " km"],
               [
                 "招聘人数",
                 j.capacity + " 人 · 剩余 " + remaining(s, j) + " 人",
@@ -329,6 +342,7 @@ export function Detail() {
             </strong>
           </p>
           <p>结算方式　{j.settlement}</p>
+          <p className="muted">按标注时长估算，实际工时和金额以双方确认结果为准。</p>
         </aside>
       </div>
       <div className="safety">
@@ -350,7 +364,9 @@ export function Detail() {
             。<button onClick={() => setWarn("")}>取消</button>
           </p>
         )}
-        {a && s.role === "学生" ? (
+        {s.role === "商家" ? (
+          <Link className="btn" to="/manage">查看商家后台</Link>
+        ) : a ? (
           <Link className="btn" to="/mine">
             {a.status} · 查看报名
           </Link>
@@ -364,9 +380,7 @@ export function Detail() {
               ? "报名已截止"
               : warn === id
                 ? "仍要报名"
-                : s.role === "商家"
-                  ? "切换为学生并报名"
-                  : "立即报名"}
+                : "立即报名"}
           </button>
         )}
       </div>

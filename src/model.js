@@ -23,9 +23,10 @@ export const remaining = (s, j) =>
     (a) => a.job === j.id && ["已确认", "已完成"].includes(a.status),
   ).length;
 export const closed = (s, j) =>
-  remaining(s, j) <= 0 || new Date(j.date + "T" + j.start) <= new Date();
+  j.closed || remaining(s, j) <= 0 || new Date(j.date + "T" + j.start) <= new Date();
 export const appFor = (s, j) =>
-  s.applications.find((a) => a.job === j.id && a.student === student);
+  s.applications.find((a) => a.job === j.id && a.student === student && a.status !== "已取消");
+export const earnings = (j) => Math.round((j.wage * (minutes(j.end) - minutes(j.start))) / 60);
 export function conflicts(s, j, name, status) {
   return s.applications
     .filter((a) => a.student === name && a.job !== j.id && a.status === status)
@@ -59,6 +60,8 @@ export function transition(s, id, status) {
     (a.status === "待确认" && ["已确认", "已拒绝"].includes(status)) ||
     (a.status === "已确认" && status === "已完成");
   if (!valid) throw Error("报名状态已变更。");
+  if (status === "已完成" && new Date(j.date + "T" + j.end) > new Date())
+    throw Error("班次结束后才能标记完工。");
   if (status === "已确认") {
     if (closed(s, j)) throw Error("班次已截止或名额已满。");
     const overlap = conflicts(s, j, a.student, "已确认");
@@ -68,6 +71,25 @@ export function transition(s, id, status) {
       );
   }
   a.status = status;
+}
+export function cancelApplication(s, id) {
+  const a = s.applications.find((item) => item.id === id);
+  const j = s.jobs.find((item) => item.id === a?.job);
+  if (!a || a.student !== student || s.role !== "学生" || !["待确认", "已确认"].includes(a.status))
+    throw Error("这笔报名无法取消。");
+  if (new Date(j.date + "T" + j.start) <= new Date())
+    throw Error("班次已经开始，请联系商家处理。");
+  a.status = "已取消";
+}
+export function closeJob(s, id) {
+  const j = s.jobs.find((item) => item.id === id);
+  if (!j || j.owner !== merchant || s.role !== "商家") throw Error("无法关闭岗位。");
+  if (s.applications.some((a) => a.job === id && a.status === "已确认"))
+    throw Error("仍有已确认学生，请先与学生协商，不能直接关闭。");
+  j.closed = true;
+  s.applications.forEach((a) => {
+    if (a.job === id && a.status === "待确认") a.status = "已拒绝";
+  });
 }
 export function credit(s, name) {
   const reviews = s.reviews.filter((r) => r.target === name);
@@ -134,5 +156,5 @@ export function match(j, p) {
   if (p.wage !== "") add(15, j.wage >= Number(p.wage) ? 1 : 0, "达到期望时薪");
   if (p.distance !== "")
     add(10, j.distance <= Number(p.distance) ? 1 : 0, "距离合适");
-  return { pct: total ? Math.round((score / total) * 100) : null, reasons };
+  return { score: total ? score / total : null, reasons };
 }

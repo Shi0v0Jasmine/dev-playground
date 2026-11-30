@@ -10,8 +10,8 @@ import {
   BriefcaseBusiness,
   ArrowUpRight,
 } from "lucide-react";
-import { read, key, closed } from "./model";
-import { dayName } from "./data/jobs";
+import { read, key, closed, earnings, remaining, appFor } from "./model";
+import { dayName, student } from "./data/jobs";
 const Context = createContext(null);
 export const useApp = () => useContext(Context);
 export function Provider({ children }) {
@@ -75,28 +75,25 @@ export function JobCard({ j, result }) {
         </div>
       )}
       <div className="cardcopy">
+        <small className="carddate">{j.date} {dayName(j.date)} · {j.start}–{j.end}</small>
         <h3>{j.title}</h3>
         <p className="rate">
-          <b>¥{j.wage}</b> / 小时
+          <b>约 ¥{earnings(j)}</b> / 班 · ¥{j.wage}/小时
         </p>
         <small>
-          <Clock3 />
-          {dayName(j.date)} {j.start}–{j.end}
+          <Clock3 />{j.owner} · 剩余 {Math.max(0, remaining(s, j))} 人
         </small>
         <small>
           <MapPin />
-          距学校 {j.distance} km
+          距演示校区约 {j.distance} km
         </small>
         <small>
           <Wallet />
           {j.settlement}
         </small>
         {closed(s, j) && <em>已截止</em>}
-        {result?.pct != null && (
-          <em>
-            {result.pct}% 匹配 · {result.reasons.join("、") || "偏好未命中"}
-          </em>
-        )}
+        {appFor(s, j) && <em>{appFor(s, j).status}</em>}
+        {result?.score != null && <em>{result.reasons.join("、") || "与已设偏好不符"}</em>}
       </div>
     </Link>
   );
